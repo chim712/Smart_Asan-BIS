@@ -12,8 +12,8 @@
     {"rule_id": 9,  "family": "KG C090",                   "fuel": null, "year_from": null, "year_to": null, "icon": "c090_c110",          "note": ""}
   ],
   "size_default": {
-    "_doc": "아이콘이 아직 없는 차종(카운티, 유니버스, 쏠라티, 자일대우 등)의 임시 아이콘",
-    "large": "greencity_aerocity", "mid": "greencity_aerocity", "small": "greencity_aerocity",
-    "coach": "greencity_aerocity", "van": "greencity_aerocity", "minivan": "greencity_aerocity"
+    "_doc": "규칙이 없는 차종(카운티, 유니버스, 쏠라티, 자일대우 등). null = 아이콘 없음(다른 차종 아이콘으로 대신하지 않음). 화면·백엔드는 common_{도색}.png로 대체한다(2026-11-21 결정)",
+    "large": null, "mid": null, "small": null,
+    "coach": null, "van": null, "minivan": null
   }
 }

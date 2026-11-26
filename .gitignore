@@ -10,7 +10,7 @@ venv/
 .env
 /core/db/schema_route.sql
 /core/db/schema_vehicle.sql
-/docs/PROJECT_CONTEXT.md
+/docs
 
 #OS
 Thumbs.db

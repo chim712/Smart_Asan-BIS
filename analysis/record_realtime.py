@@ -31,6 +31,8 @@ from pathlib import Path
 
 KST = timezone(timedelta(hours=9))  # Windows에 tzdata가 없을 수 있어 zoneinfo 대신 고정 오프셋
 BASE = "https://bus.asan.go.kr/mobile/traffic/"
+# core/config.py의 bis_headers(page="line", tool="realtime")(browser 모드)와 맞출 것.
+# 단독 스크립트라 core를 가져오지 않는다. service 모드로 바꿀 때 이 상수도 함께 바꾼다.
 HEADERS = {
     "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
     "X-Requested-With": "XMLHttpRequest",

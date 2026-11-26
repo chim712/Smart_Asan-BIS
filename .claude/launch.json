@@ -6,6 +6,20 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["--prefix", "frontend", "run", "dev"],
       "port": 5173
+    },
+    {
+      "name": "backend-replay",
+      "runtimeExecutable": ".venv/Scripts/python.exe",
+      "runtimeArgs": ["-m", "uvicorn", "backend.app:app", "--workers", "1", "--port", "8000"],
+      "port": 8000,
+      "env": {
+        "ASANBIS_GRAPH_JSON": "data/snapshots/20261117/city_graph.json",
+        "ASANBIS_RT_SOURCE": "replay",
+        "ASANBIS_RT_REPLAY_LOC": "data/realtime/2026-11-20/loc.jsonl",
+        "ASANBIS_RT_REPLAY_SPEED": "10",
+        "ASANBIS_RT_REPLAY_START": "15:00",
+        "ASANBIS_ADMIN_TOKEN": "dev-token"
+      }
     }
   ]
 }

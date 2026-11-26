@@ -1,5 +1,9 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { laneOffsets, offsetPolyline, pathD, pointAt } from './geom.js'
+import { latLngToWorld } from './realtime.js'
+
+const ICON_ZOOM = 0.03 // 이보다 확대하면 차량을 아이콘으로, 아니면 점으로 (100px ≈ 3.3km)
+const ICON_SCALE = 1.3 // 아이콘 모드 크기 배율(원·그림·화살표·글자)
 
 // 저작권 표기 (좌측 상단). 표기 주체는 필요하면 여기서 바꾼다.
 const COPYRIGHT_HOLDER = 'Smart Asan BIS by ch.im'
@@ -63,7 +67,71 @@ function laneOffsetWorld(segments, lanes, si, key, k) {
   return j < 0 ? 0 : offs[j] / k
 }
 
-export default function MapView({ data, groupLaneMap, routeSel, nodeMarks, showNodes, onHover }) {
+// 차량 위치(월드 좌표). 노선 위 위치는 (segment_id, offset_m)을 그 노선의 평행선 위에 놓고,
+// 경로 이탈(GPS 위치 오류)이거나 구간을 못 찾으면 위경도를 그대로 쓴다.
+function vehiclePoint(data, t, lanes, k) {
+  const v = t.v
+  const si = v.segment_id != null ? data.segById.get(v.segment_id) : undefined
+  if (v.state !== 'off_route' && si !== undefined && v.offset_m != null) {
+    const s = data.segments[si]
+    const off = laneOffsetWorld(data.segments, lanes, si, t.laneKey, k)
+    const r = Math.min(1, Math.max(0, v.offset_m / Math.max(1, s.len)))
+    return { ...pointAt(off ? offsetPolyline(s.pts, off) : s.pts, r), onLine: true }
+  }
+  if (v.lat == null || v.lng == null) return null
+  return { ...latLngToWorld(v.lat, v.lng, data.manifest.origin), ux: 0, uy: 0, onLine: false }
+}
+
+const VehicleLayer = memo(function VehicleLayer({ marks, px, iconMode }) {
+  return (
+    <g className="vehicles">
+      {marks.map(({ key, x, y, ux, uy, onLine, color, v, routeName }) => {
+        const off = v.state === 'off_route'
+        const moving = onLine && (v.state === 'running' || v.state === 'at_stop')
+        const u = (iconMode ? ICON_SCALE : 1) * px // 한 단위(px)
+        const r = (iconMode ? 13 : 5.5) * u
+        const tip = r + 5 * u
+        const arrow = moving && (ux || uy) ? (
+          <path
+            d={pathD([
+              [x + ux * tip, y + uy * tip],
+              [x + ux * (r - 1 * u) - uy * 4 * u, y + uy * (r - 1 * u) + ux * 4 * u],
+              [x + ux * (r - 1 * u) + uy * 4 * u, y + uy * (r - 1 * u) - ux * 4 * u],
+            ]) + 'Z'}
+            fill={color}
+          />
+        ) : null
+        return (
+          <g key={key} data-v={key} opacity={v.stale ? 0.55 : 1} style={{ cursor: 'pointer' }}>
+            {arrow}
+            {/* 점 모드: 원 하나. 아이콘 모드: 배경 원 → 아이콘 → 테두리 원(아이콘이 테두리를 덮지 않게) */}
+            <circle cx={x} cy={y} r={r} fill={iconMode ? '#fff' : color}
+              stroke={iconMode ? 'none' : off ? '#e03131' : '#fff'}
+              strokeWidth={1.5} strokeDasharray={!iconMode && off ? '3 2' : undefined}
+              vectorEffect="non-scaling-stroke" />
+            {iconMode && v.icon_url && (
+              <image href={v.icon_url} x={x - 9.5 * u} y={y - 9.5 * u} width={19 * u} height={19 * u}
+                preserveAspectRatio="xMidYMid meet" />
+            )}
+            {iconMode && !v.icon_url && (
+              <text x={x} y={y + 4 * u} fontSize={11 * u} textAnchor="middle" fill={color} fontWeight="700">B</text>
+            )}
+            {iconMode && (
+              <circle cx={x} cy={y} r={r} fill="none" stroke={off ? '#e03131' : color}
+                strokeWidth={2.5 * ICON_SCALE} strokeDasharray={off ? '9 6' : undefined}
+                vectorEffect="non-scaling-stroke" />
+            )}
+            {iconMode && (
+              <text className="vlabel" x={x} y={y - r - 4 * u} fontSize={11 * u} textAnchor="middle">{routeName}</text>
+            )}
+          </g>
+        )
+      })}
+    </g>
+  )
+})
+
+export default function MapView({ data, groupLaneMap, routeSel, nodeMarks, showNodes, onHover, vehicles = [] }) {
   const wrapRef = useRef(null)
   const svgRef = useRef(null)
   const [size, setSize] = useState({ w: 800, h: 600 })
@@ -122,6 +190,11 @@ export default function MapView({ data, groupLaneMap, routeSel, nodeMarks, showN
       onHover(null)
       return
     }
+    const vk = e.target.closest?.('[data-v]')?.getAttribute('data-v')
+    if (vk) {
+      onHover({ veh: vk, x: e.clientX, y: e.clientY })
+      return
+    }
     const i = e.target.getAttribute?.('data-i')
     onHover(i == null ? null : { i: +i, x: e.clientX, y: e.clientY })
   }
@@ -168,6 +241,15 @@ export default function MapView({ data, groupLaneMap, routeSel, nodeMarks, showN
     }
     return [...seen.values()]
   }, [data, routeSel])
+
+  const vehMarks = useMemo(() => {
+    const out = []
+    for (const t of vehicles) {
+      const p = vehiclePoint(data, t, t.mode === 'route' ? routeSel.lanes : groupLaneMap, kq)
+      if (p) out.push({ ...t, ...p })
+    }
+    return out
+  }, [data, vehicles, routeSel, groupLaneMap, kq])
 
   if (!view) return <div className="map" ref={wrapRef} />
 
@@ -236,6 +318,7 @@ export default function MapView({ data, groupLaneMap, routeSel, nodeMarks, showN
           </g>
         )}
         <HitLayer segments={data.segments} />
+        <VehicleLayer marks={vehMarks} px={px} iconMode={view.k >= ICON_ZOOM} />
       </svg>
       <div className="zoom">
         <button onClick={() => zoomAt(1.6, size.w / 2, size.h / 2)} aria-label="확대">+</button>

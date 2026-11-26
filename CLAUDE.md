@@ -32,6 +32,9 @@ Smart_Asan-BIS/
 │  ├─ merge_routes.py          # 크롤링 JSON에서 노선 골라 합치기
 │  ├─ build_city_net.py        # 시 전체 무방향 노선망(시각화용, 25m snap)
 │  └─ draw_city_net.py         # 노선망 SVG (계열별 색, 공통 구간 다색 병렬)
+├─ backend/                    # FastAPI. 실시간 위치 캐시·폴러(realtime/), 차량 디렉터리(vehicles/), API(api/)
+│  └─ requirements.txt         # fastapi, uvicorn[standard], httpx (+ ../requirements.txt)
+├─ deploy/about.html           # 공개 소개 페이지 초안(/about, 인증 없이 공개)
 ├─ frontend/                   # Vite + React(JS) SVG 노선망 뷰어 (권역·노선 선택, 브라우저에서 필터)
 ├─ data/snapshots/<YYYY-MM-DD>/ # raw.json, fixed.json, graph.json, report.txt (git 제외)
 ├─ .env / .env.example         # DB 접속 (.env는 git 제외)
@@ -39,7 +42,9 @@ Smart_Asan-BIS/
 └─ requirements-analysis.txt   # analysis용: requirements.txt + matplotlib
 ```
 
-예정: `core/graph/corridor.py`(무방향 층), `core/cli.py`, `backend/`, `deploy/`(systemd timer, nginx), `tests/`.
+DB 스키마는 `core/db/schema_route.sql`(그래프·노선)과 `core/db/schema_vehicle.sql`(차량)로 나뉘어 있다.
+
+예정: `core/graph/corridor.py`(무방향 층), `core/cli.py`, `deploy/`(systemd timer, nginx).
 
 ## 실행
 
@@ -55,11 +60,16 @@ python -m core.web.export                                                    # �
 npm --prefix frontend install && npm --prefix frontend run dev                 # http://localhost:5173
 ```
 
-- 스키마 초기화: `mariadb -u root -p < core/db/schema.sql` (DB `asan_bis` 생성, 다시 실행해도 안전)
+- 스키마 초기화: `mariadb -u root -p < core/db/schema_route.sql`, 차량은 `schema_vehicle.sql` (DB `asan_bis` 생성, 다시 실행해도 안전)
+- 백엔드: `pip install -r backend/requirements.txt` 후 `uvicorn backend.app:app --workers 1 --port 8000`. **worker는 반드시 1개**(캐시·폴러가 프로세스 메모리에 있어 worker마다 시청 호출이 늘어남). 필수 환경변수 `ASANBIS_GRAPH_JSON`.
+- 개발 확인은 재생 모드로만 한다(시청 호출 없음): `ASANBIS_RT_SOURCE=replay`, `ASANBIS_RT_REPLAY_LOC=data/realtime/2026-11-20/loc.jsonl`, `ASANBIS_RT_REPLAY_SPEED=10`, `ASANBIS_RT_REPLAY_START=15:00`. `.claude/launch.json`의 `backend-replay`가 이 설정이다.
+- 시험: `python -m unittest tests.test_location_hub tests.test_locate` (시청 호출 없음, 약 80초)
 - 의존성: `pip install -r requirements.txt`(파이프라인), `pip install -r requirements-analysis.txt`(analysis)
 - 크롤러: `--out`을 생략하면 `data/snapshots/<오늘>/raw.json`(이미 있으면 `<오늘>_2`, `_3` …). 실패한 노선은 순회 뒤 60초 기다려 한 번 더 받고(`--retry-wait`), 그래도 남으면 `meta.errors`에 남긴다. 나중에 `--retry <raw.json>`으로 실패 노선만 다시 받아 그 파일을 갱신한다.
 - 수동 갱신(월중 시간표 변경 등)도 전체 수집부터 다시 돌린다. 바뀐 것이 없으면 `data_hash`가 같아 적재가 건너뛰어진다.
 - `load_graph` 옵션: `--dry-run`, `--no-activate`(넣기만, 테스트용), `--keep 3`(보관 버전 수, 활성 포함), `--force`. 정리는 `current_version` 기준이라 활성 버전은 지워지지 않는다.
+- 시청 호출 헤더는 `core.config.bis_headers()` 한 곳에서 만든다. 당분간 `ASANBIS_UA_MODE=browser`(기존 헤더), 공개 시 `service`(서비스 설명 User-Agent)로 바꾼다(사용자 결정 2026-11-21).
+- 백엔드 폴러 기본값(`min_gap_s` 0.5, 간격 15/60초)과 허용 범위 하한(`min_gap_s` 0.2, `interval_s` 10)을 줄이지 않는다. 폴러는 하나, 동시 호출은 1개다.
 - 크롤러는 시청 서버를 호출한다. 기본 `--delay 1.0`을 줄이지 않는다. 전체 수집은 약 583회 호출, 10분 남짓 걸린다. 테스트는 기존 스냅샷으로 한다.
 
 ## 파이프라인 규칙
@@ -103,6 +113,7 @@ npm --prefix frontend install && npm --prefix frontend run dev                 #
 
 - 완료: `--series all` 수집(291건), 선형 보정, 시 전체 유향 그래프, MariaDB 스키마·적재·버전 전환·변경 감지, `.env` 기반 설정, 무방향 노선망 SVG, `core.geo`·`core.groups` 통합, 수집 실패 재시도·적재 차단.
 - Windows MariaDB에서 ②~④ 시험 완료(기존 스냅샷 `data/snapshots/20261117/`, 옛 파일명 `asan_series_all.json`·`asan_series_all_fixed.json`·`city_graph.json`).
+- 2026-11-21: 실시간 위치 백엔드(`backend/`) 완료 — 캐시·폴러·single-flight·SSE, 스케줄러 정책, 운행 없는 시간대 제외, 실행 중 설정 변경·관리용 API, 차량 DB 매칭·아이콘, 헤더 공용화(`bis_headers`). 재생 모드로만 확인했고 실서버 확인은 아직이다. 작업지시: `docs/TASK_realtime_cache (2).md`.
 
 ## 다음 작업 (우선순위 순)
 
@@ -111,5 +122,5 @@ npm --prefix frontend install && npm --prefix frontend run dev                 #
 3. 웹 뷰어 다듬기: 무방향 도로축을 쓴 개요 보기, 정류소 검색, 노선도(트리) 표기. 배포 시 nginx가 `frontend/dist` 정적 서빙.
 4. 무방향 도로축 층(`corridor`, `corridor_segment`)과 겹침 구간 색 순서 계산.
 5. `deploy/`: systemd service + timer(월 1회, `Persistent=true`), nginx.
-6. FastAPI: 기동 시 활성 그래프 메모리 적재, 검색(정류소 `LIKE`), 실시간 위치(SSE, 캐시 5~10초, 보고 있는 노선만 폴링), 도착정보.
+6. FastAPI: 실시간 위치는 완료(그래프는 아직 파일에서 읽음). 남은 것: 활성 그래프를 DB에서 읽기, 검색(정류소 `LIKE`), 도착정보 캐시, 프론트엔드 SSE 연결, 실서버 짧은 확인(사용자).
 7. 미해결 분석: 방향 판정, 서비스 구간(방면) 단위 정의, 손님 노선, 가닥 세분화, 공영 무정차 표현, 선형 누락 노선(650, 700·702, 41-1·46-1·46-2·47) 처리. 자세한 내용은 `docs/PROJECT_CONTEXT.md` 10장.

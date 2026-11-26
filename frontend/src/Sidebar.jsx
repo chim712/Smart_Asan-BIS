@@ -16,8 +16,38 @@ function hhmm(t) {
   return t && t.length === 4 ? `${t.slice(0, 2)}:${t.slice(2)}` : '—'
 }
 
+const LIVE_STATUS = { off: '', connecting: '연결 중…', open: '연결됨', error: '연결 끊김, 다시 연결 중…' }
+
+function LiveStatus({ data, live }) {
+  const { rt, targets, over, vehicles } = live
+  if (!targets.length) return <p className="live muted small">권역이나 노선을 고르면 그 노선의 차량을 보여 줍니다.</p>
+  if (over) {
+    return <p className="live warn small">노선이 너무 많습니다(방향 {targets.length}개). 권역을 줄이거나 노선을 골라 주세요.</p>
+  }
+  const resps = targets.map((t) => rt.routes.get(data.routes[t.ri].route_id)).filter(Boolean)
+  const off = resps.filter((r) => r.service === 'offhours')
+  const pending = targets.length - resps.length
+  const failed = resps.filter((r) => r.stale).length
+  const nextAt = off.map((r) => r.next_service_at).filter(Boolean).sort()[0]
+  return (
+    <div className="live small">
+      <div>
+        <span className={`live-dot ${rt.status}`} /> {LIVE_STATUS[rt.status]}
+        {' '}· 차량 <b>{vehicles.length}</b>대 · 노선 {resps.length}/{targets.length}
+      </div>
+      {pending > 0 && <div className="muted">받는 중 {pending}개 노선</div>}
+      {off.length > 0 && (
+        <div className="muted">
+          운행 시간 밖 {off.length}개 노선{nextAt && ` (다음 운행 ${nextAt.slice(11, 16)})`}
+        </div>
+      )}
+      {failed > 0 && <div className="warn">갱신 실패 {failed}개 노선(이전 정보 표시)</div>}
+    </div>
+  )
+}
+
 export default function Sidebar({
-  data, sel, setSel, names, hidden, setHidden, graph, groupRouteIdx, routeSel, setPreview,
+  data, sel, setSel, names, hidden, setHidden, graph, groupRouteIdx, routeSel, setPreview, live,
 }) {
   const [query, setQuery] = useState('')
 
@@ -96,6 +126,12 @@ export default function Sidebar({
             onChange={(e) => setSel((s) => ({ ...s, showNodes: e.target.checked }))} />
           분기·합류 점 표시
         </label>
+        <label className="check">
+          <input type="checkbox" checked={sel.live}
+            onChange={(e) => setSel((s) => ({ ...s, live: e.target.checked }))} />
+          실시간 차량 위치
+        </label>
+        {sel.live && <LiveStatus data={data} live={live} />}
       </section>
 
       {groupList.length > 0 && (

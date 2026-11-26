@@ -1,0 +1,5 @@
+# 백엔드 의존성 (TASK_realtime_cache 6장 승인). 파이프라인 의존성을 이어 붙인다.
+-r ../requirements.txt
+fastapi==0.162.5
+uvicorn[standard]==0.54.0
+httpx==0.28.1

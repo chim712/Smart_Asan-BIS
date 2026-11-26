@@ -122,6 +122,17 @@ footer { padding-top: 14px; border-top: 1px solid var(--line); }
 
 .message { padding: 24px; }
 
+/* 실시간 차량 */
+.vehicles .vlabel { fill: var(--text); font-weight: 700; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
+.live { margin: 6px 0 0 22px; line-height: 1.6; }
+.live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); vertical-align: 1px; }
+.live-dot.open { background: #2f9e44; }
+.live-dot.error { background: #e03131; }
+.warn { color: #e03131; }
+.vtip { display: flex; gap: 10px; align-items: center; max-width: 340px; }
+.vtip-body > div { margin: 2px 0; }
+.vtip-icon { flex: none; width: 96px; height: 96px; object-fit: contain; margin: -4px 0 -4px -4px; }
+
 @media (max-width: 720px) {
   .app { flex-direction: column; }
   .map { flex: 1 1 55%; }

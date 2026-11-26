@@ -29,18 +29,11 @@ import urllib.request
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from core.config import SNAPSHOT_DIR
+from core.config import SNAPSHOT_DIR, bis_headers
 from core.groups import default_group
 
 BASE = "https://bus.asan.go.kr/mobile/traffic/"
-HEADERS = {
-    "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-    "X-Requested-With": "XMLHttpRequest",
-    "Origin": "https://bus.asan.go.kr",
-    "Referer": "https://bus.asan.go.kr/web/traffic_total_search",
-    "User-Agent": "Mozilla/5.0 (X11; Linux aarch64) asan-bus-toy-crawler/0.1",
-    "Accept": "application/json, text/javascript, */*; q=0.01",
-}
+HEADERS = bis_headers(page="total", tool="crawler")   # 헤더는 core/config.py 한 곳에서 만든다
 EXCLUDED_ROUTE_TYPES = {"13"}  # 천안시 노선
 
 

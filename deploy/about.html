@@ -1,0 +1,66 @@
+<!doctype html>
+<!--
+  공개 소개 페이지 초안 (TASK 3.8). 인증 없이 열리는 /about 경로로 서빙한다.
+  사이트 전체에 접근 제한을 걸더라도 이 경로만은 공개한다(nginx location = /about).
+  노선 통합 표기 방식·화면 캡처·알고리즘 설명은 넣지 않는다(특허 출원 검토 중, 공개 범위 최소화).
+  배포 전에 [연락처] 자리를 운영자 연락처로 바꾼다.
+-->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Asan BIS 소개</title>
+<style>
+  :root { --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --accent: #0b5cad; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --line: #3d444d; --accent: #4493f8; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 16px/1.7 system-ui, -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 40px 16px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 32px; }
+  h2 { font-size: 1.05rem; margin: 32px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+  ul { padding-left: 1.2em; margin: 8px 0; }
+  li { margin: 4px 0; }
+  a { color: var(--accent); }
+  .note { border-left: 3px solid var(--accent); padding: 8px 12px; margin: 16px 0; }
+  footer { margin-top: 48px; color: var(--muted); font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Smart Asan BIS</h1>
+  <p class="sub">아산시 버스 정보를 실제 운행 경로 기준으로 보여 주는 개인 비영리 프로젝트</p>
+
+  <h2>무엇을 하나요</h2>
+  <p>아산시 시내버스를 노선 번호가 아니라 버스가 실제로 다니는 길을 기준으로 묶어,
+     노선도와 차량 위치·도착 정보를 한 화면에서 볼 수 있게 하려는 개인 프로젝트입니다.
+     상업적 목적이 없고 광고나 유료 기능이 없습니다.</p>
+
+  <h2>데이터 출처</h2>
+  <ul>
+    <li>노선·정류소·시간표·차량 위치는 <a href="https://bus.asan.go.kr/">아산시 버스정보시스템</a>에서 받습니다.</li>
+    <li>표시되는 정보는 원 데이터와 다르거나 늦을 수 있습니다. 정확한 정보는 아산시 버스정보시스템을 확인해 주세요.</li>
+  </ul>
+
+  <h2>조회 방식</h2>
+  <ul>
+    <li>이용자의 브라우저는 아산시 서버를 직접 부르지 않습니다. 이 서비스의 서버가 대신 조회하고 결과를 캐시해 여러 이용자에게 나눠 줍니다.</li>
+    <li>이용자가 지금 보고 있는 노선만 일정 간격(노선당 10초 이상)으로 조회합니다. 아무도 보지 않는 노선은 조회하지 않습니다.</li>
+    <li>시간표상 운행 시간이 아닌 노선은 조회하지 않습니다.</li>
+    <li>조회는 서버 한 곳에서 한 번에 하나씩, 간격을 두고 보냅니다.</li>
+  </ul>
+
+  <div class="note">
+    아산시 또는 운영기관에서 조회 방식에 문제를 알려 주시면 즉시 조회를 줄이거나 중단하겠습니다.
+  </div>
+
+  <h2>운영자 연락처</h2>
+  <p>[연락처]</p>
+
+  <footer>Smart Asan BIS · 개인 비영리 프로젝트</footer>
+</main>
+</body>
+</html>

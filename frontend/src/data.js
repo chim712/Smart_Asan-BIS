@@ -61,8 +61,13 @@ export async function loadData() {
     byName.get(r.name).push(r.i)
   }
   const names = [...byName.keys()].sort(compareRouteName)
+  // 실시간 응답은 segment_id·route_id(문자열)로 오므로 인덱스로 바꾸는 색인
+  const segById = new Map(segments.map((s) => [s.id, s.i]))
+  const routeById = new Map(routeList.map((r) => [r.route_id, r.i]))
 
   return {
+    segById,
+    routeById,
     manifest,
     segments,
     nodes,
