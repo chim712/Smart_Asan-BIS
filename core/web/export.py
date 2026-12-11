@@ -64,7 +64,9 @@ def fetch(conn) -> dict:
         "version": ver[0],
         "groups": q("SELECT group_code, label, color FROM route_group_def ORDER BY sort_order"),
         "routes": q("SELECT route_id, route_name, route_type, group_code, st_stop_name, ed_stop_name, "
-                    "trips_weekday, trips_total FROM v_route ORDER BY route_name, route_id"),
+                    "trips_weekday, trips_total, strand_id FROM v_route ORDER BY route_name, route_id"),
+        "strands": q("SELECT strand_id, group_code, parent_id, name, sort_order FROM strand "
+                     "ORDER BY group_code, sort_order, strand_id"),
         "nodes": q("SELECT node_id, lat, lng, in_deg, out_deg FROM v_node ORDER BY node_id"),
         "segments": q("SELECT segment_id, from_node, to_node, length_m, trips_weekday, ST_AsText(geom) "
                       "FROM v_segment ORDER BY segment_id"),
@@ -108,17 +110,23 @@ def build(d: dict, tol: float) -> dict:
         deps[rid][0 if wk else 1].append(dep)
 
     routes = []
-    for rid, name, rtype, group, st, ed, tw, tt in d["routes"]:
+    for rid, name, rtype, group, st, ed, tw, tt, strand in d["routes"]:
         wk, other = deps[rid]
         times = sorted(wk or other)
         routes.append({"route_id": rid, "name": name, "type": rtype, "group": group, "st": st or "",
                        "ed": ed or "", "trips": tw, "trips_total": tt,
                        "first": times[0] if times else None, "last": times[-1] if times else None,
                        "segs": paths[rid], "stops": stops_by_route[rid]})
+        if strand:
+            routes[-1]["strand"] = strand   # 관리자 지정 가닥 strand_id(route_strand). 없으면 키를 넣지 않는다
 
     stops = [{"id": stid, "name": name, "x": to_xy_int((lat, lng))[0], "y": to_xy_int((lat, lng))[1]}
              for stid, name, lat, lng in d["stops"]]
-    return {"network": {"segments": segments, "nodes": nodes}, "routes": routes, "stops": stops}
+    # 가닥 계층(관리자 영역). 하위 가닥의 권역은 최상위 가닥을 따른다. 뷰어는 노선의 표시 권역을 이 값으로 정한다.
+    strands = [{"id": sid, "group": g, "parent": parent, "name": name, "order": order}
+               for sid, g, parent, name, order in d.get("strands", [])]
+    return {"network": {"segments": segments, "nodes": nodes}, "routes": routes, "stops": stops,
+            "strands": strands}
 
 
 def check(out: dict) -> list[str]:
@@ -137,11 +145,11 @@ def dumps(obj) -> bytes:
     return json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="웹용 정적 데이터 생성 (DB 활성 버전 → JSON)")
     ap.add_argument("--out", default=str(DEFAULT_OUT), help="출력 폴더")
     ap.add_argument("--tol", type=float, default=3.0, help="구간 좌표 단순화 허용 오차(m)")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     out_dir = Path(a.out)
 
     conn = pymysql.connect(**db_params())
@@ -163,17 +171,21 @@ def main() -> int:
         files[key] = name
         (out_dir / name).write_bytes(body)
         sizes.append(f"{name} {len(body) / 1024:.0f}KB (gzip {len(gzip.compress(body, 9)) / 1024:.0f}KB)")
-    for old in out_dir.glob("*.json"):              # 이전 해시 파일 정리
-        if old.name != "manifest.json" and old.name not in files.values():
-            old.unlink()
 
+    # 순서: 새 해시 파일 → manifest 바꿔 끼우기 → 옛 해시 파일 삭제. 어느 순간에도 manifest가 가리키는 파일이 있다.
     vid, dhash, crawled = d["version"]
     manifest = {"version_id": vid, "data_hash": dhash, "source_crawled_at": crawled,
                 "built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                 "origin": {"lat": LAT0, "lng": LNG0}, "tol_m": a.tol,
                 "groups": [{"code": c, "label": l, "color": col} for c, l, col in d["groups"]],
+                "strands": data["strands"],
                 "files": files}
-    (out_dir / "manifest.json").write_bytes(dumps(manifest))
+    tmp = out_dir / "manifest.json.tmp"
+    tmp.write_bytes(dumps(manifest))
+    tmp.replace(out_dir / "manifest.json")
+    for old in out_dir.glob("*.json"):              # 이전 해시 파일 정리
+        if old.name != "manifest.json" and old.name not in files.values():
+            old.unlink()
 
     net = data["network"]
     npts = sum(len(s["pts"]) for s in net["segments"])

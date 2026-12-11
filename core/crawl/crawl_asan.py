@@ -31,6 +31,7 @@ from pathlib import Path
 
 from core.config import SNAPSHOT_DIR, bis_headers
 from core.groups import default_group
+from core.io import write_json
 
 BASE = "https://bus.asan.go.kr/mobile/traffic/"
 HEADERS = bis_headers(page="total", tool="crawler")   # 헤더는 core/config.py 한 곳에서 만든다
@@ -182,16 +183,7 @@ def default_out(series: str) -> Path:
     return folder / name
 
 
-def write_json(path: Path, obj: dict) -> None:
-    """폴더를 만들고 임시 파일에 쓴 뒤 바꿔 끼운다(중간에 죽어도 기존 파일이 깨지지 않게)."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
-    with open(tmp, "w", encoding="utf-8") as fp:
-        json.dump(obj, fp, ensure_ascii=False, separators=(",", ":"))
-    tmp.replace(path)
-
-
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="아산시 버스 정적 데이터 크롤러")
     parser.add_argument("--series", default="4",
                         help="계열 번호 1~9 또는 all (기본 4: 400번대 + 40번대)")
@@ -205,7 +197,7 @@ def main() -> int:
                         help="기존 수집 파일의 meta.errors 노선만 다시 받아 그 파일을 갱신")
     parser.add_argument("--out", default=None,
                         help="출력 파일 경로 (기본 data/snapshots/<오늘>/raw.json, 있으면 <오늘>_2 …)")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     if args.retry:
         path = Path(args.retry)

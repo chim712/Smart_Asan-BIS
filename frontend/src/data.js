@@ -45,16 +45,38 @@ export async function loadData() {
     return { ...s, i, pts, d: pathD(pts) }
   })
   const nodes = network.nodes.map((n) => ({ ...n, y: -n.y }))
-  const stopList = stops.map((s) => ({ ...s, y: -s.y }))
+  const stopList = stops.map((s, i) => ({ ...s, i, y: -s.y }))
 
   const groups = manifest.groups
   const groupByCode = Object.fromEntries(groups.map((g, k) => [g.code, { ...g, order: k }]))
 
-  const routeList = routes.map((r, i) => ({
-    ...r,
-    i,
-    length: r.segs.reduce((acc, si) => acc + segments[si].len, 0),
-  }))
+  // 가닥 계층(manifest.strands, 관리자 지정). 하위 가닥의 권역은 최상위 가닥을 따른다.
+  const strands = (manifest.strands || []).map((s) => ({ ...s }))
+  const strandById = new Map(strands.map((s) => [s.id, s]))
+  for (const s of strands) {
+    let root = s
+    const seen = new Set([s.id])
+    while (root.parent != null && strandById.has(root.parent) && !seen.has(root.parent)) {
+      root = strandById.get(root.parent)
+      seen.add(root.id)
+    }
+    s.rootGroup = root.group
+    s.depth = seen.size - 1
+  }
+
+  // group = 화면에서 쓰는 권역. 가닥이 지정된 노선은 그 가닥의 권역을 따른다(예: 인주 라인 510·512 → 600번대).
+  // 번호 규칙(관리자 덮어쓰기 포함)의 권역은 numGroup에 남긴다.
+  const routeList = routes.map((r, i) => {
+    const st = r.strand != null ? strandById.get(r.strand) : null
+    return {
+      ...r,
+      i,
+      strand: st ? st.id : null,
+      numGroup: r.group,
+      group: st ? st.rootGroup : r.group,
+      length: r.segs.reduce((acc, si) => acc + segments[si].len, 0),
+    }
+  })
   const byName = new Map()
   for (const r of routeList) {
     if (!byName.has(r.name)) byName.set(r.name, [])
@@ -75,6 +97,8 @@ export async function loadData() {
     routes: routeList,
     groups,
     groupByCode,
+    strands,
+    strandById,
     byName,
     names,
     bbox: { minX, minY, maxX, maxY },

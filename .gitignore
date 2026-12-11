@@ -12,6 +12,7 @@ venv/
 /core/db/schema_vehicle.sql
 /docs
 
+
 #OS
 Thumbs.db
 

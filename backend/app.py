@@ -19,6 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from core.realtime.locate import routes_from_city_graph
 
 from .api import admin_realtime as admin_api
+from .api import admin_strand as strand_api
 from .api import realtime as realtime_api
 from core.config import bis_headers
 
@@ -89,6 +90,7 @@ def create_app(cfg: AppSettings | None = None, hub: LocationHub | None = None,
     app = FastAPI(title="Smart Asan BIS", lifespan=lifespan)
     app.include_router(realtime_api.router)
     app.include_router(admin_api.router)
+    app.include_router(strand_api.router)
     # 아이콘 PNG: 개발 중 FastAPI가 서빙(배포는 nginx가 같은 폴더를 서빙)
     if c.icon_base_url.startswith("/"):
         app.mount(c.icon_base_url, StaticFiles(directory=c.icon_dir, check_dir=False), name="bus-icons")

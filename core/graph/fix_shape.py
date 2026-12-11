@@ -8,11 +8,11 @@
 """
 from __future__ import annotations
 
-import json
 import math
 import sys
 
 from core.geo import dedupe, length_m, xy
+from core.io import read_json, write_json
 
 
 def uturns(S, minlen=15, cos_th=-0.97) -> list[int]:
@@ -77,13 +77,13 @@ def fix(S, tol=30, gap=6) -> tuple[list[tuple], list[dict]]:
     return S, log
 
 
-def main() -> int:
-    if len(sys.argv) != 3:
+def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if len(argv) != 2:
         print(__doc__, file=sys.stderr)
         return 1
-    src, dst = sys.argv[1], sys.argv[2]
-    with open(src, encoding="utf-8") as fp:
-        d = json.load(fp)
+    src, dst = argv
+    d = read_json(src)
     fixes, skipped = [], []
     for r in d["routes"]:
         shape = r.get("shape")
@@ -96,8 +96,7 @@ def main() -> int:
             fixes.append({"route_id": r["info"]["route_id"], "route_name": r["info"]["route_name"].strip(),
                           "fixes": log})
     d["meta"]["shape_fixes"] = fixes
-    with open(dst, "w", encoding="utf-8") as fp:
-        json.dump(d, fp, ensure_ascii=False, separators=(",", ":"))
+    write_json(dst, d)
     for f in fixes:
         print(f["route_name"], f["route_id"], [(x["from_idx"], x["removed_m"], x["at"]) for x in f["fixes"]])
     if skipped:

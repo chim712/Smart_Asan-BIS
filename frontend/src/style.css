@@ -32,7 +32,7 @@ body { background: var(--bg); }
 
 .app { display: flex; height: 100%; }
 .map { position: relative; flex: 1; min-width: 0; overflow: hidden; touch-action: none; }
-.map svg { display: block; cursor: grab; user-select: none; }
+.map svg { display: block; cursor: grab; user-select: none; touch-action: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .map svg:active { cursor: grabbing; }
 .labels text { fill: var(--text); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
 
@@ -137,4 +137,101 @@ footer { padding-top: 14px; border-top: 1px solid var(--line); }
   .app { flex-direction: column; }
   .map { flex: 1 1 55%; }
   .sidebar { width: 100%; flex: 0 0 45%; border-left: 0; border-top: 1px solid var(--line); padding: 12px 16px; }
+}
+
+/* 우측 탭 (권역·가닥 / 노선 조회) */
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 12px 0 0; padding: 3px; background: var(--bg); border-radius: 10px; }
+.tabs button {
+  border: 0; border-radius: 8px; padding: 7px 0; background: transparent; color: var(--muted);
+  font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.tabs button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+.badge {
+  display: inline-block; min-width: 18px; margin-left: 5px; padding: 0 5px; border-radius: 999px;
+  background: var(--merge); color: #fff; font-size: 11px; line-height: 18px; font-variant-numeric: tabular-nums;
+}
+.tabs + section { border-top: 0; }
+.seg-toggle { display: inline-grid; grid-template-columns: 1fr 1fr; margin-top: 6px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg-toggle button { border: 0; padding: 4px 14px; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; }
+.seg-toggle button.on { background: var(--text); color: var(--panel); font-weight: 600; }
+.hint { margin: 4px 0 12px; }
+.notice-box { margin: 0 0 8px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); line-height: 1.5; }
+.strand-title { font-size: 12px; margin: 8px 0 4px; font-weight: 600; }
+.strand { display: flex; flex-direction: column; gap: 4px; }
+
+/* 도로 클릭 패널 */
+.picked path { stroke: #fab005; stroke-opacity: 0.55; }
+.tt-foot { margin-top: 4px; }
+.seg-panel {
+  position: absolute; left: 12px; bottom: 32px; z-index: 5; width: 320px; max-width: calc(100% - 24px);
+  max-height: calc(100% - 120px); display: flex; flex-direction: column;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18); font-size: 13px;
+}
+.seg-head { display: flex; gap: 10px; align-items: center; padding: 8px 8px 6px 12px; border-bottom: 1px solid var(--line); }
+.seg-head b { flex: 1; }
+.seg-body { overflow-y: auto; padding: 4px 8px 8px; overscroll-behavior: contain; }
+.seg-sub { margin: 8px 4px 4px; font-size: 12px; color: var(--muted); }
+.seg-block + .seg-block { border-top: 1px solid var(--line); margin-top: 6px; }
+.seg-row {
+  display: grid; grid-template-columns: auto 3.6em 1fr auto; gap: 6px; align-items: center; width: 100%;
+  padding: 5px 6px; border: 0; border-radius: 6px; background: transparent; color: var(--text);
+  font-size: 13px; text-align: left; cursor: pointer;
+}
+.seg-row:hover { background: var(--bg); }
+.seg-row.on { background: var(--bg); box-shadow: inset 3px 0 0 var(--merge); }
+
+@media (max-width: 720px) {
+  .seg-panel { left: 8px; right: 8px; bottom: 24px; width: auto; max-width: none; max-height: calc(100% - 90px); }
+  .zoom button { width: 40px; height: 40px; }
+}
+.strand-none { margin: 2px 0 6px; }
+.strand.sub { margin-left: 12px; padding-left: 8px; border-left: 2px solid var(--line); }
+
+/* 가닥 제목 = 가닥 선택 버튼 */
+.strand-head {
+  display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; width: 100%;
+  margin: 8px 0 2px; padding: 6px 8px; border: 2px solid var(--line); border-radius: 8px;
+  background: var(--bg); color: var(--text); font-size: 13px; font-weight: 700; text-align: left; cursor: pointer;
+}
+.strand.sub .strand-head { margin-top: 4px; font-weight: 600; }
+.strand-head:hover { border-color: var(--muted); }
+.strand-head.on { color: #fff; }
+.strand-head.on .strand-meta { color: rgba(255, 255, 255, 0.85); }
+.strand-head.inc { border-style: dashed; }
+.strand-box {
+  display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 4px;
+  border: 1.5px solid currentColor; font-size: 11px; line-height: 1; color: inherit;
+}
+.strand-head.inc .strand-box { border-color: transparent; }
+.strand-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.strand-meta { font-size: 12px; font-weight: 400; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* 확대 단계 슬라이더 (+ 와 − 사이) */
+.zoom { align-items: center; }
+.zoom button:disabled { opacity: 0.4; cursor: default; }
+.zoom-track {
+  position: relative; width: 34px; height: 132px; display: grid; place-items: center;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+}
+.zoom-track input[type='range'] {
+  writing-mode: vertical-lr; direction: rtl; /* 위가 확대 */
+  width: 20px; height: 116px; margin: 0; cursor: pointer; accent-color: var(--merge);
+}
+/* 슬라이더 칸(--h)에서 손잡이(16px) 반경만큼 안쪽으로 들어간 위치 = 손잡이 중심이 그 단계에 올 때의 높이 */
+.zoom-track { --h: 116px; }
+.zoom-tick {
+  position: absolute; right: 1px; width: 7px; height: 2px; background: var(--branch); pointer-events: none;
+  bottom: calc((100% - var(--h)) / 2 + 8px + var(--f) * (var(--h) - 16px) - 1px);
+}
+.zoom-level {
+  min-width: 34px; padding: 2px 0; border: 1px solid var(--line); border-radius: 6px; background: var(--panel);
+  font-size: 11px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums;
+}
+.zoom-level.stops { color: var(--branch); border-color: var(--branch); font-weight: 700; }
+.all-stops circle { fill: var(--panel); stroke: var(--muted); stroke-width: 1.2px; }
+.all-stop-labels text { fill: var(--muted); }
+@media (max-width: 720px) {
+  .zoom-track { width: 40px; height: 110px; --h: 94px; }
+  .zoom-track input[type='range'] { height: 94px; }
 }

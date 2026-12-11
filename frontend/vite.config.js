@@ -7,6 +7,12 @@ const BACKEND = process.env.ASANBIS_BACKEND || 'http://localhost:8000'
 
 export default defineConfig({
   plugins: [react()],
+  // 두 페이지: 뷰어(index.html)와 관리자(admin.html, 가닥 편집). 관리자 API는 X-Admin-Token으로 보호된다.
+  build: {
+    rollupOptions: {
+      input: { main: 'index.html', admin: 'admin.html' },
+    },
+  },
   server: {
     port: 5173,
     strictPort: true,

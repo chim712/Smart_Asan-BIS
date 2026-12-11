@@ -27,6 +27,7 @@ from pathlib import Path
 
 from core.geo import dedupe, dist_m, project
 from core.groups import default_group
+from core.io import read_json, write_json
 
 # 이 접두어로 시작하는 meta.issues는 치명적이다(④ 적재 거부). 나머지는 경고.
 FATAL_PREFIXES = ("경로 끊김", "수집 실패", "segment_id", "node_id")
@@ -217,9 +218,12 @@ def _assemble(routes, shapes) -> dict:
         s["trips_weekday"] = sum(trips[r] for r in s["route_ids"])
 
     graph_hash = hex_hash(sorted((x["route_id"], x["geom_hash"]) for x in out_routes))
+    # 정류소 이름·좌표 변경 감지용(geom_hash는 (stop_id, ord)만 본다). ④ data_hash에 들어간다.
+    stops_hash = hex_hash(sorted((s["stop_id"], s["service_id"], s["name"], s["lat"], s["lng"])
+                                 for s in stops.values()))
     return {"nodes": nodes, "segments": list(segments.values()), "stops": list(stops.values()),
             "routes": out_routes, "route_segment": route_segment, "route_stop": route_stop,
-            "timetable": timetable, "graph_hash": graph_hash}
+            "timetable": timetable, "graph_hash": graph_hash, "stops_hash": stops_hash}
 
 
 # ---------- 검증 ----------
@@ -252,30 +256,42 @@ def validate(g: dict) -> list[str]:
     return issues
 
 
-def main() -> int:
+def unusable(r: dict) -> str | None:
+    """빌드에 쓸 수 없는 노선이면 사유, 쓸 수 있으면 None. 개편 직후 덜 채워진 노선이 전체를 막지 않게 한다."""
+    if not r.get("shape") or not r.get("stops"):
+        return "선형 또는 정류소 없음"
+    if len(dedupe(r["shape"])) < 2:
+        return "선형 점 2개 미만"
+    bad = [s.get("stop_id") for s in r["stops"] if s.get("lat") is None or s.get("lng") is None]
+    if bad:
+        return f"좌표 없는 정류소 {len(bad)}개({', '.join(map(str, bad[:3]))})"
+    return None
+
+
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="시 전체 유향 도로 그래프 빌더")
     ap.add_argument("input", help="fix_shape.py 출력 JSON")
     ap.add_argument("--merge-below", type=float, default=30.0, help="이 길이(m) 미만 무정차 구간을 한 점으로 합침")
     ap.add_argument("--out", default=None, help="출력 JSON (기본: 입력과 같은 폴더의 graph.json)")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     out = Path(a.out) if a.out else Path(a.input).with_name("graph.json")
 
-    with open(a.input, encoding="utf-8") as fp:
-        data = json.load(fp)
+    data = read_json(a.input)
     crawl_errors = data["meta"].get("errors", [])
     failed = {e["route_id"] for e in crawl_errors}
     targets = [r for r in data["routes"] if r["info"].get("route_type", "").strip() != "13"]
-    routes = [r for r in targets if r.get("shape") and r.get("stops")]
+    why = {r["info"]["route_id"]: unusable(r) for r in targets}
+    routes = [r for r in targets if not why[r["info"]["route_id"]]]
     g = build(routes, a.merge_below)
     issues = [f"수집 실패: {e['route_id']} {e.get('error', '')}" for e in crawl_errors]
-    issues += [f"선형·정류소 없음(제외): {r['info']['route_id']}" for r in targets
-               if not (r.get("shape") and r.get("stops")) and r["info"]["route_id"] not in failed]
+    issues += [f"선형·정류소 없음(제외): {r['info']['route_id']} {r['info'].get('route_name', '').strip()} "
+               f"- {why[r['info']['route_id']]}" for r in targets
+               if why[r["info"]["route_id"]] and r["info"]["route_id"] not in failed]
     issues += validate(g)
     g["meta"] = {"source_crawled_at": data["meta"].get("crawled_at"),
                  "shape_fixes": data["meta"].get("shape_fixes", []),
                  "merge_below_m": a.merge_below, "issues": issues}
-    with open(out, "w", encoding="utf-8") as fp:
-        json.dump(g, fp, ensure_ascii=False, separators=(",", ":"))
+    write_json(out, g)
 
     n = g["nodes"]
     snaps = sorted(x["snap_dist_m"] for x in g["route_stop"])
